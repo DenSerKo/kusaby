@@ -7,6 +7,7 @@ from django.test import SimpleTestCase, TestCase
 from apps.accounts.models import SabyConnection
 
 from .automation import _parse_amount
+from .forms import ApprovalRuleForm
 from .models import ApprovalItem, ApprovalRule, ApprovalRun
 from .tasks import _refresh_run_status
 from .filters import (
@@ -293,3 +294,42 @@ class ApprovalRuleCriteriaTests(SimpleTestCase):
     def test_amount_parser_rejects_negative_amount(self):
         with self.assertRaises(ValueError):
             _parse_amount("-1")
+
+
+class ApprovalRuleFormTests(SimpleTestCase):
+    def test_accepts_decimal_comma_for_amount(self):
+        form = ApprovalRuleForm(data={
+            "name": "Incoming invoices",
+            "interval_minutes": "5",
+            "amount_min": "1250,50",
+            "amount_max": "2000",
+            "counterparty_inn": "",
+            "counterparty_kpp": "",
+        })
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["amount_min"], Decimal("1250.50"))
+        self.assertEqual(form.cleaned_data["amount_max"], Decimal("2000"))
+
+    def test_rejects_maximum_below_minimum(self):
+        form = ApprovalRuleForm(data={
+            "name": "Incoming invoices",
+            "interval_minutes": "5",
+            "amount_min": "2000",
+            "amount_max": "1000",
+            "counterparty_inn": "",
+            "counterparty_kpp": "",
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn("amount_max", form.errors)
+
+    def test_rejects_kpp_without_organization_inn(self):
+        form = ApprovalRuleForm(data={
+            "name": "Incoming invoices",
+            "interval_minutes": "5",
+            "amount_min": "",
+            "amount_max": "",
+            "counterparty_inn": "",
+            "counterparty_kpp": "123456789",
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn("counterparty_kpp", form.errors)
