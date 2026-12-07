@@ -492,7 +492,10 @@ def approval_rule_toggle(request, rule_id: int):
         pk=rule_id,
         connection__user=request.user,
     )
-    rule.is_active = not rule.is_active
+    desired_state = request.POST.get("is_active")
+    if desired_state not in ("true", "false"):
+        return redirect("documents:rules")
+    rule.is_active = desired_state == "true"
     if rule.is_active:
         # The minute dispatcher will pick up the rule on its next tick.
         rule.next_run_at = timezone.now()
