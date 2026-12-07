@@ -4,6 +4,7 @@
         <a href="{% url 'documents:index' %}">Документы</a>
         <a href="{% url 'documents:organizations' %}">Организации</a>
         <a href="{% url 'documents:events' %}">История изменений — DEV</a>
+        <a href="{% url 'documents:rules' %}">Автоматизация</a>
 
         <span>{{ request.user.get_username }}</span>
         <form method="post" action="{% url 'accounts:logout' %}">
