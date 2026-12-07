@@ -333,3 +333,68 @@ class ApprovalRuleFormTests(SimpleTestCase):
         })
         self.assertFalse(form.is_valid())
         self.assertIn("counterparty_kpp", form.errors)
+
+
+class ApprovalRuleViewTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="rule-owner",
+            password="test-password",
+        )
+        self.connection = SabyConnection.objects.create(
+            user=self.user,
+            encrypted_access_token="encrypted-test-token",
+        )
+        self.client.force_login(self.user)
+
+    def test_new_rule_is_saved_disabled(self):
+        response = self.client.post("/documents/rules/create/", {
+            "name": "Invoices",
+            "interval_minutes": "5",
+            "amount_min": "1000",
+            "amount_max": "",
+            "counterparty_inn": "",
+            "counterparty_kpp": "",
+        })
+        self.assertEqual(response.status_code, 302)
+        rule = ApprovalRule.objects.get(connection=self.connection)
+        self.assertFalse(rule.is_active)
+        self.assertEqual(rule.criteria, {"amount_min": "1000"})
+
+    def test_toggle_sets_explicit_desired_state(self):
+        rule = ApprovalRule.objects.create(
+            connection=self.connection,
+            name="Invoices",
+            is_active=True,
+        )
+        response = self.client.post(
+            f"/documents/rules/{rule.pk}/toggle/",
+            {"is_active": "false"},
+        )
+        self.assertEqual(response.status_code, 302)
+        rule.refresh_from_db()
+        self.assertFalse(rule.is_active)
+
+        # Repeating the same request must not invert the state back to True.
+        self.client.post(
+            f"/documents/rules/{rule.pk}/toggle/",
+            {"is_active": "false"},
+        )
+        rule.refresh_from_db()
+        self.assertFalse(rule.is_active)
+
+    def test_user_cannot_edit_another_users_rule(self):
+        another_user = get_user_model().objects.create_user(
+            username="another-rule-owner",
+            password="test-password",
+        )
+        another_connection = SabyConnection.objects.create(
+            user=another_user,
+            encrypted_access_token="encrypted-test-token",
+        )
+        rule = ApprovalRule.objects.create(
+            connection=another_connection,
+            name="Private rule",
+        )
+        response = self.client.get(f"/documents/rules/{rule.pk}/edit/")
+        self.assertEqual(response.status_code, 404)
