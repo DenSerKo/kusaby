@@ -7,6 +7,7 @@ from asgiref.sync import async_to_sync
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
@@ -14,7 +15,8 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.accounts.decorators import api_login_required
 from apps.accounts.models import SabyConnection
 from apps.documents.filters import EventsFilter
-from apps.documents.models import ApprovalItem, ApprovalRun
+from apps.documents.forms import ApprovalRuleForm
+from apps.documents.models import ApprovalItem, ApprovalRule, ApprovalRun
 from apps.documents.services import get_events, get_organizations
 from apps.documents.tasks import approve_document_task, _refresh_run_status
 from clients.exceptions import SabyAPIError, SabyResponseError
@@ -434,3 +436,110 @@ def approval_items(request):
         .order_by("-created_at")
     )
     return render(request, "documents/approval_items.html", {"items": items})
+
+
+
+@api_login_required
+@require_GET
+def approval_rules(request):
+    rules = (
+        ApprovalRule.objects
+        .filter(connection__user=request.user)
+        .order_by("-created_at")
+    )
+    return render(request, "documents/approval_rules.html", {"rules": rules})
+
+
+@api_login_required
+def approval_rule_create(request):
+    connection = get_object_or_404(SabyConnection, user=request.user)
+    form = ApprovalRuleForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        rule = form.save(commit=False)
+        rule.connection = connection
+        rule.is_active = False
+        rule.next_run_at = timezone.now()
+        rule.save()
+        return redirect("documents:rules")
+    return render(request, "documents/approval_rule_form.html", {
+        "form": form,
+        "rule": None,
+    })
+
+
+@api_login_required
+def approval_rule_edit(request, rule_id: int):
+    rule = get_object_or_404(
+        ApprovalRule,
+        pk=rule_id,
+        connection__user=request.user,
+    )
+    form = ApprovalRuleForm(request.POST or None, instance=rule)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        return redirect("documents:rules")
+    return render(request, "documents/approval_rule_form.html", {
+        "form": form,
+        "rule": rule,
+    })
+
+
+@api_login_required
+@require_POST
+def approval_rule_toggle(request, rule_id: int):
+    rule = get_object_or_404(
+        ApprovalRule,
+        pk=rule_id,
+        connection__user=request.user,
+    )
+    rule.is_active = not rule.is_active
+    if rule.is_active:
+        # The minute dispatcher will pick up the rule on its next tick.
+        rule.next_run_at = timezone.now()
+    rule.save(update_fields=["is_active", "next_run_at", "updated_at"])
+    return redirect("documents:rules")
+
+
+@api_login_required
+@require_GET
+def approval_rule_runs(request, rule_id: int):
+    rule = get_object_or_404(
+        ApprovalRule,
+        pk=rule_id,
+        connection__user=request.user,
+    )
+    runs = (
+        ApprovalRun.objects
+        .filter(rule=rule)
+        .annotate(
+            succeeded_count=Count(
+                "items",
+                filter=Q(items__status=ApprovalItem.Status.SUCCEEDED),
+            ),
+            pending_count=Count(
+                "items",
+                filter=Q(items__status__in=(
+                    ApprovalItem.Status.PENDING,
+                    ApprovalItem.Status.OVERDUE,
+                )),
+            ),
+            failed_count=Count(
+                "items",
+                filter=Q(items__status__in=(
+                    ApprovalItem.Status.FAILED,
+                    ApprovalItem.Status.UNKNOWN,
+                )),
+            ),
+        )
+        .prefetch_related(
+            Prefetch(
+                "items",
+                queryset=ApprovalItem.objects.order_by("-created_at"),
+            )
+        )
+        .order_by("-created_at")
+    )
+    return render(request, "documents/approval_rule_runs.html", {
+        "rule": rule,
+        "runs": runs,
+    })
