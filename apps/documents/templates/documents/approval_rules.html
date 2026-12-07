@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block title %}Автоматизация{% endblock %}
+{% block main %}
+    <div class="page-heading">
+        <div>
+            <h1>Автоматизация</h1>
+            <p class="text-muted">Правила автоматического утверждения входящих документов.</p>
+        </div>
+        <a class="button" href="{% url 'documents:rule-create' %}">Создать правило</a>
+    </div>
+
+    {% if rules %}
+        <div class="approval-rules">
+            {% for rule in rules %}
+                <article class="approval-rule">
+                    <div class="approval-rule__main">
+                        <div class="approval-rule__title">
+                            <h2>{{ rule.name }}</h2>
+                            {% if rule.is_active %}
+                                <span class="rule-status rule-status--active">Включено</span>
+                            {% else %}
+                                <span class="rule-status">Выключено</span>
+                            {% endif %}
+                        </div>
+                        <p class="text-muted">{{ rule.get_interval_minutes_display }}</p>
+                        <p>
+                            {% if rule.criteria.amount_min or rule.criteria.amount_max %}
+                                Сумма:
+                                {% if rule.criteria.amount_min %}от {{ rule.criteria.amount_min }} ₽{% endif %}
+                                {% if rule.criteria.amount_max %} до {{ rule.criteria.amount_max }} ₽{% endif %}.
+                            {% endif %}
+                            {% if rule.criteria.counterparty_inn %}ИНН: {{ rule.criteria.counterparty_inn }}.{% endif %}
+                            {% if rule.criteria.counterparty_kpp %} КПП: {{ rule.criteria.counterparty_kpp }}.{% endif %}
+                            {% if not rule.criteria %}<strong>Без ограничений по сумме и контрагенту.</strong>{% endif %}
+                        </p>
+                        <p class="text-muted">
+                            Последний запуск:
+                            {% if rule.last_run_at %}{{ rule.last_run_at|date:"d.m.Y H:i" }}{% else %}ещё не запускалось{% endif %}
+                            · Следующий:
+                            {% if rule.is_active %}{{ rule.next_run_at|date:"d.m.Y H:i" }}{% else %}после включения{% endif %}
+                        </p>
+                        {% if rule.last_error %}
+                            <p class="notification notification--error">{{ rule.last_error }}</p>
+                        {% endif %}
+                    </div>
+                    <div class="approval-rule__actions">
+                        <a class="button button--secondary" href="{% url 'documents:rule-edit' rule.pk %}">Изменить</a>
+                        <a class="button button--secondary" href="{% url 'documents:rule-runs' rule.pk %}">История</a>
+                        <form method="post" action="{% url 'documents:rule-toggle' rule.pk %}">
+                            {% csrf_token %}
+                            {% if rule.is_active %}
+                                <button class="button--secondary" type="submit">Отключить</button>
+                            {% else %}
+                                <button type="submit">Включить</button>
+                            {% endif %}
+                        </form>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="events-empty">Правил пока нет. Создайте первое правило автоматического утверждения.</p>
+    {% endif %}
+{% endblock %}
