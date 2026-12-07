@@ -35,9 +35,6 @@
                             <p class="text-muted">Подходящих документов не найдено.</p>
                         {% endif %}
                     {% endwith %}
-                    {% if run.error_message %}
-                        <p class="notification notification--error">{{ run.error_message }}</p>
-                    {% endif %}
                 </article>
             {% endfor %}
         </div>
