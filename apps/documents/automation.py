@@ -22,6 +22,12 @@ def dispatch_approval_rules() -> None:
     due_rule_ids = list(
         ApprovalRule.objects
         .filter(is_active=True, next_run_at__lte=now)
+        .exclude(
+            runs__status__in=(
+                ApprovalRun.Status.QUEUED,
+                ApprovalRun.Status.RUNNING,
+            )
+        )
         .values_list("pk", flat=True)
     )
 
@@ -33,6 +39,12 @@ def dispatch_approval_rules() -> None:
                     ApprovalRule.objects
                     .select_related("connection", "connection__user")
                     .filter(pk=rule_id, is_active=True, next_run_at__lte=now)
+                    .exclude(
+                        runs__status__in=(
+                            ApprovalRun.Status.QUEUED,
+                            ApprovalRun.Status.RUNNING,
+                        )
+                    )
                     .first()
                 )
                 if rule is None:
