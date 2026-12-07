@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}{% if rule %}Изменение правила{% else %}Новое правило{% endif %}{% endblock %}
+{% block main %}
+    <h1>{% if rule %}Изменение правила{% else %}Новое правило{% endif %}</h1>
+
+    <form class="approval-rule-form" method="post">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="notification notification--error">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="approval-rule-form__field">
+            {{ form.name.label_tag }}
+            {{ form.name }}
+            {{ form.name.errors }}
+        </div>
+        <div class="approval-rule-form__field">
+            {{ form.interval_minutes.label_tag }}
+            {{ form.interval_minutes }}
+            {{ form.interval_minutes.errors }}
+        </div>
+        <fieldset>
+            <legend>Условия отбора документов</legend>
+            <p class="text-muted">Все заполненные условия применяются одновременно. Пустое поле не ограничивает поиск.</p>
+            <div class="approval-rule-form__grid">
+                {% for field in form %}
+                    {% if field.name == "amount_min" or field.name == "amount_max" or field.name == "counterparty_inn" or field.name == "counterparty_kpp" %}
+                        <div class="approval-rule-form__field">
+                            {{ field.label_tag }}
+                            {{ field }}
+                            {{ field.errors }}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <div class="notification notification--warning">
+            Новое правило сохраняется выключенным. При включении оно начнёт проверять документы в ближайшую минуту.
+            Если не задать ни одного условия, правило сможет отправлять на утверждение все подходящие входящие документы.
+        </div>
+        {% if rule and rule.is_active %}
+            <p class="text-muted">Изменения критериев применятся к следующим запускам. Уже созданные запуски сохраняют прежние критерии.</p>
+        {% endif %}
+        <div class="approval-rule-form__actions">
+            <a class="button button--secondary" href="{% url 'documents:rules' %}">Отмена</a>
+            <button type="submit">Сохранить</button>
+        </div>
+    </form>
+{% endblock %}
