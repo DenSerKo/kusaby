@@ -453,7 +453,7 @@ def approval_rules(request):
 @api_login_required
 def approval_rule_create(request):
     connection = get_object_or_404(SabyConnection, user=request.user)
-    form = ApprovalRuleForm(request.POST or None)
+    form = ApprovalRuleForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         rule = form.save(commit=False)
         rule.connection = connection
@@ -474,7 +474,7 @@ def approval_rule_edit(request, rule_id: int):
         pk=rule_id,
         connection__user=request.user,
     )
-    form = ApprovalRuleForm(request.POST or None, instance=rule)
+    form = ApprovalRuleForm(request.POST if request.method == "POST" else None, instance=rule)
     if request.method == "POST" and form.is_valid():
         form.save()
         return redirect("documents:rules")
