@@ -9,7 +9,7 @@ class ApprovalRuleForm(forms.ModelForm):
     amount_min = forms.CharField(
         label="Сумма от, ₽",
         required=False,
-        widget=forms.NumberInput(attrs={"min": "0", "step": "0.01", "inputmode": "decimal"}),
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
     )
     amount_max = forms.CharField(
         label="Сумма до, ₽",
