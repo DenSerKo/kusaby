@@ -43,15 +43,16 @@
                             <p class="notification notification--error">{{ rule.last_error }}</p>
                         {% endif %}
                     </div>
+                    <p class="text-muted">Отключение остановит будущие запуски; уже начатая проверка может завершиться.</p>
                     <div class="approval-rule__actions">
                         <a class="button button--secondary" href="{% url 'documents:rule-edit' rule.pk %}">Изменить</a>
                         <a class="button button--secondary" href="{% url 'documents:rule-runs' rule.pk %}">История</a>
                         <form method="post" action="{% url 'documents:rule-toggle' rule.pk %}">
                             {% csrf_token %}
                             {% if rule.is_active %}
-                                <button class="button--secondary" type="submit">Отключить</button>
+                                <button class="button--secondary" type="submit" name="is_active" value="false">Отключить</button>
                             {% else %}
-                                <button type="submit">Включить</button>
+                                <button type="submit" name="is_active" value="true">Включить</button>
                             {% endif %}
                         </form>
                     </div>
