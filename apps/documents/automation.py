@@ -90,14 +90,6 @@ def process_approval_rule_task(run_id: int) -> None:
         _fail_rule_run(run, "Правило или подключение Saby больше недоступно.")
         return
 
-    # A rule may have been disabled while this task was waiting in Huey's queue.
-    rule.refresh_from_db(fields=["is_active"])
-    if not rule.is_active:
-        run.status = ApprovalRun.Status.COMPLETED
-        run.finished_at = timezone.now()
-        run.save(update_fields=["status", "finished_at"])
-        return
-
     try:
         criteria = run.criteria or {}
         # Re-scan a small overlap to tolerate delayed visibility in Saby.
@@ -140,14 +132,6 @@ def process_approval_rule_task(run_id: int) -> None:
             filters.last_event_datetime, filters.last_event_id = cursor
         else:
             raise RuntimeError("Превышен лимит страниц при поиске документов по правилу.")
-
-        # Disabling the rule during the Saby scan must prevent new approvals.
-        rule.refresh_from_db(fields=["is_active"])
-        if not rule.is_active:
-            run.status = ApprovalRun.Status.COMPLETED
-            run.finished_at = timezone.now()
-            run.save(update_fields=["status", "finished_at"])
-            return
 
         # Do not automatically process the same document twice under one rule.
         processed_ids = set(
@@ -210,13 +194,6 @@ def process_approval_rule_task(run_id: int) -> None:
         run.save(update_fields=["status", "started_at", "finished_at"])
 
         for item in new_items:
-            # Recheck between items so disabling a rule stops the remaining queueing.
-            rule.refresh_from_db(fields=["is_active"])
-            if not rule.is_active:
-                item.status = ApprovalItem.Status.FAILED
-                item.message = "Правило отключено до отправки документа на утверждение."
-                item.save(update_fields=["status", "message", "updated_at"])
-                continue
             try:
                 approve_document_task(item.pk)
             except Exception as exc:
