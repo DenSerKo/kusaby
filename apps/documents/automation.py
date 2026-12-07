@@ -90,6 +90,15 @@ def process_approval_rule_task(run_id: int) -> None:
         _fail_rule_run(run, "Правило или подключение Saby больше недоступно.")
         return
 
+    # If the dispatcher queued this task but the user disabled the rule
+    # before a worker picked it up, skip the scan entirely.
+    rule.refresh_from_db(fields=["is_active"])
+    if not rule.is_active:
+        run.status = ApprovalRun.Status.COMPLETED
+        run.finished_at = timezone.now()
+        run.save(update_fields=["status", "finished_at"])
+        return
+
     try:
         criteria = run.criteria or {}
         # Re-scan a small overlap to tolerate delayed visibility in Saby.
