@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}История правила{% endblock %}
+{% block main %}
+    <p><a href="{% url 'documents:rules' %}">← К правилам</a></p>
+    <h1>История: {{ rule.name }}</h1>
+
+    {% if runs %}
+        <div class="approval-runs">
+            {% for run in runs %}
+                <article class="approval-run">
+                    <div class="approval-run__heading">
+                        <strong>{{ run.created_at|date:"d.m.Y H:i:s" }}</strong>
+                        <span>{{ run.get_status_display }}</span>
+                    </div>
+                    <p class="text-muted">
+                        Документов: {{ run.items.all|length }}
+                        · Успешно: {{ run.succeeded_count }}
+                        · Ожидают: {{ run.pending_count }}
+                        · Ошибки: {{ run.failed_count }}
+                    </p>
+                    {% with items=run.items.all %}
+                        {% if items %}
+                            <ul class="approval-run__items">
+                                {% for item in items %}
+                                    <li>
+                                        <span>{{ item.document_id }} — {{ item.get_status_display }}</span>
+                                        {% if item.saby_url %}
+                                            <a href="{{ item.saby_url }}" target="_blank" rel="noopener noreferrer">Открыть в Saby</a>
+                                        {% endif %}
+                                        {% if item.message %}<p class="text-muted">{{ item.message }}</p>{% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p class="text-muted">Подходящих документов не найдено.</p>
+                        {% endif %}
+                    {% endwith %}
+                    {% if run.error_message %}
+                        <p class="notification notification--error">{{ run.error_message }}</p>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="events-empty">Запусков пока нет.</p>
+    {% endif %}
+{% endblock %}
